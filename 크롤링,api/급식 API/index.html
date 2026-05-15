@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>오늘의 급식 - 자운고등학교</title>
+    <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #4F46E5;
+            --primary-light: #818CF8;
+            --background: #0f172a;
+            --card-bg: rgba(255, 255, 255, 0.15);
+            --text-main: #f8fafc;
+            --text-muted: #cbd5e1;
+            --allergy-color: #fca5a5;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Pretendard', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 27, 75, 0.95)), 
+                        url('https://upload.wikimedia.org/wikipedia/commons/thumb/1/1a/Blank_shield.svg/512px-Blank_shield.svg.png') center/30% no-repeat fixed;
+            background-color: var(--background);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding: 3rem 1rem;
+        }
+
+        .container {
+            max-width: 600px;
+            width: 100%;
+            z-index: 10;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 2rem;
+            border-radius: 24px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        header h1 {
+            font-size: 2.8rem;
+            font-weight: 800;
+            background: linear-gradient(to right, #818CF8, #C084FC);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+
+        header p {
+            color: var(--text-muted);
+            font-size: 1.2rem;
+        }
+
+        /* 먼 날짜 점프를 위한 월 선택기 */
+        .month-selector-wrap {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            margin-bottom: 1rem;
+        }
+
+        .month-selector-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            font-size: 1.2rem;
+            font-weight: 700;
+            padding: 0.6rem 2rem;
+            border-radius: 9999px;
+            cursor: pointer;
+            backdrop-filter: blur(10px);
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .month-selector-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: var(--primary-light);
+            transform: translateY(-2px);
+        }
+
+        /* 기본 날짜 선택기는 숨겨두고 JS로 호출합니다 */
+        .hidden-date-picker {
+            position: absolute;
+            visibility: hidden;
+            width: 0;
+            height: 0;
+        }
+
+        /* 세련된 가로 스크롤 날짜 선택기 */
+        .date-slider {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 1rem 0.5rem;
+            border-radius: 24px;
+            margin-bottom: 2rem;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            width: 100%;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .dates-container {
+            display: flex;
+            overflow-x: auto;
+            gap: 0.5rem;
+            scroll-behavior: smooth;
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+            padding: 0 0.5rem;
+            flex: 1;
+        }
+        .dates-container::-webkit-scrollbar {
+            display: none;
+        }
+
+        .date-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-width: 65px;
+            height: 75px;
+            border-radius: 18px;
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid transparent;
+        }
+
+        .date-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .date-item.active {
+            background: linear-gradient(135deg, var(--primary), var(--primary-light));
+            color: white;
+            box-shadow: 0 8px 20px rgba(79, 70, 229, 0.4);
+            border-color: rgba(255, 255, 255, 0.3);
+            transform: translateY(-4px);
+        }
+
+        .date-item.today .date-day-num {
+            color: #C084FC;
+        }
+        .date-item.active.today .date-day-num {
+            color: white;
+        }
+
+        .date-day-name {
+            font-size: 0.85rem;
+            margin-bottom: 0.3rem;
+            font-weight: 500;
+        }
+
+        .date-day-num {
+            font-size: 1.4rem;
+            font-weight: 800;
+        }
+
+        .slider-btn {
+            background: transparent;
+            border: none;
+            color: rgba(255,255,255,0.7);
+            font-size: 1.2rem;
+            cursor: pointer;
+            padding: 0.5rem;
+            border-radius: 50%;
+            transition: all 0.2s;
+            min-width: 45px;
+            height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 0.5rem;
+        }
+        .slider-btn:hover {
+            background: rgba(255,255,255,0.1);
+            color: white;
+        }
+
+        .glass-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 24px;
+            padding: 2.5rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.3s ease;
+            animation: fadeIn 0.5s ease-out;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .glass-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.6);
+        }
+
+        .date-badge {
+            display: inline-block;
+            padding: 0.5rem 1.2rem;
+            background: rgba(79, 70, 229, 0.3);
+            color: #C3CBFF;
+            border-radius: 9999px;
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+            border: 1px solid rgba(129, 140, 248, 0.3);
+        }
+
+        .meal-type {
+            font-size: 1.8rem;
+            font-weight: 800;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: #fff;
+        }
+
+        .menu-list {
+            list-style: none;
+            margin-bottom: 2rem;
+        }
+
+        .menu-list li {
+            padding: 1.2rem;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 16px;
+            margin-bottom: 0.8rem;
+            font-size: 1.2rem;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .menu-list li:hover {
+            background: rgba(0,0,0,0.3);
+        }
+
+        .menu-name {
+            display: flex;
+            align-items: center;
+            font-weight: 600;
+        }
+
+        .menu-name::before {
+            content: "🍽️";
+            margin-right: 1rem;
+            font-size: 1.2rem;
+        }
+
+        .allergy-info {
+            font-size: 0.85rem;
+            color: var(--allergy-color);
+            margin-top: 0.5rem;
+            margin-left: 2.5rem;
+            background: rgba(239, 68, 68, 0.15);
+            padding: 0.4rem 0.8rem;
+            border-radius: 8px;
+            display: inline-block;
+            width: fit-content;
+        }
+
+        .calorie {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-top: 1.5rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--text-muted);
+        }
+
+        .calorie-val {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: #10B981;
+            text-shadow: 0 2px 10px rgba(16, 185, 129, 0.3);
+        }
+
+        .loader {
+            text-align: center;
+            padding: 4rem;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid rgba(255,255,255,0.1);
+            border-left-color: var(--primary-light);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1.5rem auto;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .error-message {
+            text-align: center;
+            color: #FCA5A5;
+            padding: 3rem;
+            background: rgba(239, 68, 68, 0.2);
+            border-radius: 24px;
+        }
+        
+        .no-data {
+            text-align: center;
+            padding: 4rem 0;
+            color: var(--text-muted);
+        }
+
+        .allergy-guide {
+            margin-top: 3rem;
+            background: rgba(0,0,0,0.4);
+            padding: 1.5rem;
+            border-radius: 16px;
+            font-size: 0.9rem;
+            color: #94a3b8;
+            line-height: 1.6;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        
+        .allergy-guide h4 {
+            color: #cbd5e1;
+            margin-bottom: 0.5rem;
+        }
+
+        @media (max-width: 600px) {
+            .glass-card {
+                padding: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h1>오늘의 급식</h1>
+            <p>자운고등학교</p>
+        </header>
+
+        <!-- 멀리 있는 날짜를 바로 선택할 수 있는 숨김 달력 버튼 -->
+        <div class="month-selector-wrap">
+            <button class="month-selector-btn" id="monthSelectorBtn">2026년 5월 ▼</button>
+            <input type="date" id="hiddenDatePicker" class="hidden-date-picker">
+        </div>
+
+        <div class="date-slider">
+            <button class="slider-btn" id="prevWeekBtn">◀</button>
+            <div class="dates-container" id="datesContainer">
+                <!-- 자바스크립트로 날짜 아이템 생성 -->
+            </div>
+            <button class="slider-btn" id="nextWeekBtn">▶</button>
+        </div>
+
+        <div id="app">
+            <div class="glass-card loader">
+                <div class="spinner"></div>
+                <p>급식 정보를 불러오는 중입니다...</p>
+            </div>
+        </div>
+
+        <div class="allergy-guide">
+            <h4>※ 알레르기 유발식품 안내</h4>
+            <p>1.난류 2.우유 3.메밀 4.땅콩 5.대두 6.밀 7.고등어 8.게 9.새우 10.돼지고기 11.복숭아 12.토마토 13.아황산류 14.호두 15.닭고기 16.쇠고기 17.오징어 18.조개류(굴, 전복, 홍합 등) 19.잣</p>
+        </div>
+    </div>
+
+    <script>
+        // 알레르기 매핑 객체
+        const allergyMap = {
+            "1": "난류", "2": "우유", "3": "메밀", "4": "땅콩", "5": "대두", 
+            "6": "밀", "7": "고등어", "8": "게", "9": "새우", "10": "돼지고기", 
+            "11": "복숭아", "12": "토마토", "13": "아황산류", "14": "호두", 
+            "15": "닭고기", "16": "쇠고기", "17": "오징어", "18": "조개류", "19": "잣"
+        };
+
+        const today = new Date();
+        let selectedDate = new Date();
+        let centerDate = new Date(); // 슬라이더의 중앙 기준 날짜
+
+        function updateMonthSelector() {
+            const year = centerDate.getFullYear();
+            const month = centerDate.getMonth() + 1;
+            document.getElementById('monthSelectorBtn').innerText = `${year}년 ${month}월 ▼`;
+        }
+
+        function generateDateSlider() {
+            const container = document.getElementById('datesContainer');
+            container.innerHTML = '';
+            
+            updateMonthSelector();
+            
+            const daysArr = ['일', '월', '화', '수', '목', '금', '토'];
+            
+            // 중앙 날짜 기준으로 -3일 ~ +3일 (총 7일)
+            for (let i = -3; i <= 3; i++) {
+                const targetDate = new Date(centerDate);
+                targetDate.setDate(targetDate.getDate() + i);
+                
+                const dayNum = targetDate.getDate();
+                const dayName = daysArr[targetDate.getDay()];
+                
+                const isSelected = targetDate.toDateString() === selectedDate.toDateString();
+                const isToday = targetDate.toDateString() === today.toDateString();
+                
+                const div = document.createElement('div');
+                div.className = `date-item ${isSelected ? 'active' : ''} ${isToday ? 'today' : ''}`;
+                div.innerHTML = `
+                    <div class="date-day-name">${dayName}</div>
+                    <div class="date-day-num">${dayNum}</div>
+                `;
+                
+                div.addEventListener('click', () => {
+                    selectedDate = new Date(targetDate);
+                    // 중앙 날짜를 클릭한 날짜로 맞추어 슬라이더 재정렬
+                    centerDate = new Date(targetDate);
+                    generateDateSlider();
+                    fetchMeal(selectedDate);
+                });
+                
+                container.appendChild(div);
+            }
+        }
+
+        document.getElementById('prevWeekBtn').addEventListener('click', () => {
+            centerDate.setDate(centerDate.getDate() - 7);
+            generateDateSlider();
+        });
+
+        document.getElementById('nextWeekBtn').addEventListener('click', () => {
+            centerDate.setDate(centerDate.getDate() + 7);
+            generateDateSlider();
+        });
+
+        // 숨겨진 달력 픽커에서 날짜를 선택했을 때
+        document.getElementById('hiddenDatePicker').addEventListener('change', (e) => {
+            if(e.target.value) {
+                const pickedDate = new Date(e.target.value);
+                selectedDate = new Date(pickedDate);
+                centerDate = new Date(pickedDate);
+                generateDateSlider();
+                fetchMeal(selectedDate);
+            }
+        });
+
+        // 월/년도 버튼을 눌렀을 때 네이티브 달력 호출
+        document.getElementById('monthSelectorBtn').addEventListener('click', () => {
+            const picker = document.getElementById('hiddenDatePicker');
+            try {
+                picker.showPicker();
+            } catch (error) {
+                // 구형 브라우저 대체 동작
+                picker.style.visibility = 'visible';
+                picker.style.opacity = '0';
+                picker.style.width = '100%';
+                picker.style.height = '100%';
+                picker.focus();
+                picker.click();
+            }
+        });
+
+        function formatDateToYYYYMMDD(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}${month}${day}`;
+        }
+
+        function formatDateToDisplay(date) {
+            const year = date.getFullYear();
+            const month = date.getMonth() + 1;
+            const day = date.getDate();
+            const days = ['일', '월', '화', '수', '목', '금', '토'];
+            const dayOfWeek = days[date.getDay()];
+            return `${year}년 ${month}월 ${day}일 (${dayOfWeek})`;
+        }
+
+        async function fetchMeal(dateObj) {
+            const app = document.getElementById('app');
+            app.innerHTML = `
+                <div class="glass-card loader">
+                    <div class="spinner"></div>
+                    <p>급식 정보를 불러오는 중입니다...</p>
+                </div>
+            `;
+
+            const queryDate = formatDateToYYYYMMDD(dateObj);
+            const ATPT_OFCDC_SC_CODE = 'B10';
+            const SD_SCHUL_CODE = '7010703';
+            
+            const url = `https://open.neis.go.kr/hub/mealServiceDietInfo?Type=json&ATPT_OFCDC_SC_CODE=${ATPT_OFCDC_SC_CODE}&SD_SCHUL_CODE=${SD_SCHUL_CODE}&MLSV_YMD=${queryDate}`;
+
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (data.mealServiceDietInfo) {
+                    const meals = data.mealServiceDietInfo[1].row;
+                    let htmlContent = '';
+
+                    meals.forEach(meal => {
+                        const mealType = meal.MMEAL_SC_NM;
+                        const calInfo = meal.CAL_INFO;
+                        
+                        let rawMenu = meal.DDISH_NM.replace(/<br\/>/g, '\n');
+                        const menuItems = rawMenu.split('\n').filter(item => item.trim() !== '');
+
+                        const menuListHtml = menuItems.map(item => {
+                            const allergyMatch = item.match(/([0-9\.]+)(?:\s|\*|$)/);
+                            let menuName = item;
+                            let allergyText = '';
+
+                            if (allergyMatch) {
+                                const allergyNumbers = allergyMatch[1].split('.').filter(n => n.trim() !== '');
+                                menuName = item.replace(/[0-9\.]+/g, '').replace(/[\*\(\)]/g, '').trim();
+                                
+                                const allergyNames = allergyNumbers.map(num => allergyMap[num]).filter(Boolean);
+                                if (allergyNames.length > 0) {
+                                    allergyText = `<div class="allergy-info">⚠️ 알레르기: ${allergyNames.join(', ')}</div>`;
+                                }
+                            } else {
+                                menuName = item.replace(/[\*\(\)]/g, '').trim();
+                            }
+
+                            return `
+                                <li>
+                                    <div class="menu-name">${menuName}</div>
+                                    ${allergyText}
+                                </li>
+                            `;
+                        }).join('');
+
+                        htmlContent += `
+                            <div class="glass-card" style="margin-bottom: 2.5rem;">
+                                <div class="date-badge">${formatDateToDisplay(dateObj)}</div>
+                                <div class="meal-type">🍱 ${mealType}</div>
+                                <ul class="menu-list">
+                                    ${menuListHtml}
+                                </ul>
+                                <div class="calorie">
+                                    <span>총 에너지</span>
+                                    <span class="calorie-val">${calInfo}</span>
+                                </div>
+                            </div>
+                        `;
+                    });
+
+                    app.innerHTML = htmlContent;
+                } else {
+                    app.innerHTML = `
+                        <div class="glass-card no-data">
+                            <div style="font-size: 4rem; margin-bottom: 1.5rem; opacity: 0.5;">🍽️</div>
+                            <h3>${formatDateToDisplay(dateObj)}</h3>
+                            <p style="margin-top: 1rem; font-size: 1.2rem;">해당 날짜에는 급식 정보가 없습니다.</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                app.innerHTML = `
+                    <div class="glass-card error-message">
+                        <div style="font-size: 3rem; margin-bottom: 1rem;">⚠️</div>
+                        <h3>데이터를 불러올 수 없습니다.</h3>
+                        <p style="margin-top: 0.5rem;">인터넷 연결을 확인하거나 나중에 다시 시도해주세요.</p>
+                    </div>
+                `;
+                console.error(error);
+            }
+        }
+
+        // 초기화
+        generateDateSlider();
+        fetchMeal(selectedDate);
+    </script>
+</body>
+</html>
